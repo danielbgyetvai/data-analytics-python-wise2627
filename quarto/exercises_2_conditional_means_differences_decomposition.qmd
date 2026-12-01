@@ -1,0 +1,456 @@
+---
+title: "Exercises: Conditional Means and the Decomposition of Mean Differences"
+format:
+  pdf:
+    fig-width: 8
+    fig-height: 5
+    geometry:
+      - left=1.5cm
+      - right=1.5cm
+      - top=1.5cm
+      - bottom=2.5cm
+    include-in-header:
+      text: |
+        \usepackage{tabularx}
+        \usepackage{booktabs}
+        \usepackage{lastpage}
+        \usepackage{fancyhdr}
+        \pagestyle{fancy}
+        \fancyhf{}
+        \fancyfoot[C]{\thepage/\pageref{LastPage}}
+        \fancypagestyle{plain}{
+          \fancyhf{}
+          \fancyfoot[C]{\thepage/\pageref{LastPage}}
+        }
+    include-before-body:
+      text: |
+        \thispagestyle{fancy}
+execute:
+  eval: false
+---
+
+In the following, let us use the "NLSY main jobs: NLSY79 (2004–2024) and NLSY97 (1997–2023)" data file (available on Moodle): `nlsy_main_79_and_97.parquet`.
+
+The objective is to see whether industry composition contributes to average wage differences across the two cohorts.
+
+Respondents of the 1979 cohort were born between 1957 and 1964 (with a few exceptions due to inconsistent reporting).
+
+Respondents of the 1997 cohort were born between 1980 and 1984.
+
+## I. Loading the data
+
+1. Let us load the necessary packages:
+
+```{python}
+#| eval: false
+#| output: false
+# external (third-party) packages
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+
+from pathlib import Path
+```
+
+2. Let us define the path to the project directory (I name it `ROOT` this time) and the path to the directory in which our data file is located (I name it `DATA` this time):
+
+```{python}
+#| eval: false
+#| output: false
+# Your path will almost certainly differ from the one below.
+ROOT = r'C:\Users\PC_DS_ECON_5\Desktop\data-analytics-python-wise2627'
+
+# The relative path could also differ from the one below.
+DATA = ROOT + '/local/data'
+
+print(ROOT)
+print(DATA)
+```
+
+3. Let us read in the `nlsy_main_79_and_97.parquet` file using `pandas.read_parquet()`:
+
+```{python}
+#| eval: false
+#| output: false
+df0 = pd.read_parquet(DATA + '/nlsy_main_79_and_97.parquet')
+```
+
+(Reminder: To read the file, one needs a Parquet engine, such as the one provided by the `pyarrow` package. The package can be installed in the usual way with `pip install pyarrow` after activating the virtual environment.)
+
+## II. Preparing and subsetting
+
+**(a)** Unit of observation 
+
+Our dataframe contains information about the main jobs in survey years of individuals in the two cohorts of the NLSY, the 1979 cohort and the 1997 cohort.
+
+The unit of observation is, therefore, given by `cohort` X `person_id` X `year`. 
+
+We can check this by running the following code:
+
+```{python}
+#| eval: false
+#| output: false
+(
+    df0
+        .value_counts(subset=['cohort', 'person_id', 'year'])
+        .value_counts()
+)
+```
+
+**(b)** Keeping only the representative sample(s)
+
+Let us focus in the case of both cohorts on the representative part of the sample. Keep only observations with `sample=='Cross-sectional'`. Complete the code below.
+
+```{python}
+#| eval: false
+#| output: false
+df0 = (
+    df0
+        # your code goes here
+        .reset_index(drop=True)
+        .copy()
+)
+```
+
+**(c)** Average hourly pay by `cohort` X `year`
+
+Let us calculate the average hourly pay by cohort and year using `groupby()` and `aggregate()`. Let us refer to the resulting cross-tabulation using the name `df1`. Complete the code below.
+
+```{python}
+#| eval: false
+#| output: false
+df1 = (
+    df0
+        # your code goes here
+        .aggregate(mean_hpay=('hpay', 'mean'))
+        .unstack(level='cohort')
+        .reset_index()
+        .copy()
+)
+```
+
+Let us then plot the evolution of average wages by cohort and year using the code below:
+
+```{python}
+#| eval: false
+#| output: false
+fig, ax = plt.subplots()
+ax.scatter(
+    df1['year'], 
+    df1[('mean_hpay', 1979)],
+    label='1979 cohort (born 1957-1964)',
+    color='red')
+ax.scatter(
+    df1['year'], 
+    df1[('mean_hpay', 1997)],
+    label='1997 cohort (born 1980-1984)',
+    color='blue')
+ax.legend()
+```
+
+
+**(d)** Selecting data for comparison
+
+Our objective here is to compare the wages of the two cohorts. 
+
+The plot in Part (c) is of course interesting and gives a broad overview of the evolution of average hourly pay over time.
+
+Two, possibly obvious, factors make it difficult to make (even approximately) meaningful comparisons and each of them implies a particular restriction on the sample to improve comparability.
+
+ 1. In every year, members of the 1979 cohort are 20 to 30 years older than members of the 1997 cohort.
+ 
+ A natural comparison would be to compare the wages of the two cohorts at the age of about 40 years: so in 2023 for the 1997 cohort and in 2004 for the relevant part of the 1979 cohort.
+
+ Let us select a subset of our data accordingly. In particular, let us keep observations for the year 2023 in the case of the 1997 cohort and let us keep observations for the year 2004 in the case of the 1979 cohort. Let us further impose that the respondents should be between 39 and 43 years old. Let us refer to the resulting dataframe as `df2`. Complete the code below.
+
+```{python}
+#| eval: false
+#| output: false
+df2 = (
+    df0
+        .loc[
+            # your code goes here
+            :
+        ]
+        .reset_index(drop=True)
+        .copy()
+)
+```
+
+```{python}
+#| eval: false
+#| output: false
+pd.crosstab(
+    index=df2['age'],
+    columns=df2['cohort'],
+    normalize='columns'
+)
+```
+
+ 2. In the restricted dataframe `df2` we have the wages of two cohorts when they are approximately of the same age. However, the variable `hpay` contains nominal wages. It would make sense to account for the change in purchasing power due to inflation during the nineteen years that elapsed between 2004 and 2023. There is a variable `cpi` in our dataset, which represents an average consumer price index (CPI) for the given year. One way to get comparable figures of real wages  would be to express the wages of the 1979 cohort in 2004 in terms of 2023 dollars, by multiplying the nominal wages in 2004 by the ratio of the 2023 CPI divided by the 2004 CPI:
+
+ $$
+ w_{2004(2023\$)} = w_{2004(2004\$)} \times \frac{CPI_{2023}}{CPI_{2004}}
+ $$ 
+
+
+Let us implement the above formula using the following code by creating a variable called `real_hpay` (real hourly pay expressed in 2023 dollars):
+
+```{python}
+#| eval: false
+#| output: false
+cpi23 = df2.loc[df2['year'].eq(2023), 'cpi'].drop_duplicates().iloc[0]
+df2['real_hpay'] = df2['hpay'] * (cpi23 / df2['cpi'])
+```
+
+## III. Comparing the two cohorts in terms of their real hourly pay at the age of 40: does industry composition matter?
+
+Let us first compare the 1997 and the 1979 cohorts in terms of their average real hourly pay at the age of around 40. Let us compute the unconditional means (or grand means) of real hourly pay and then take their difference using the following code: 
+
+```{python}
+#| eval: false
+#| output: false
+grand_means=(
+    df2
+        .groupby('cohort')
+        .aggregate(mean_real_hpay=('real_hpay', 'mean'))
+        .copy()
+)
+grand_means.loc[1997] - grand_means.loc[1979]
+```
+
+It turns out that the 1997 cohort earns more on average at around the age of 40.
+
+Let us figure out what part of this difference comes from 
+ 1. members of the 1997 cohort being paid more than members of the 1979 cohort around the age of 40 while being part of the same industry
+ 2. members of the 1997 cohort being more likely (in comparison to members of the 1979 cohort) to be working in higher-paying industries. 
+The first component can be thought of as a within-industry difference and the second as a composition effect.
+
+Formally, the decomposition can be shown using the *law of total expectations*.
+
+With some abuse of terminology, *Expectations* or *expected value* can be thought of as the synonym of *mean* or *arithmetic average*. Formally, *Expected value* is a synonym for the *population mean* or the *theoretical mean*. Here I use it as a synonym of mean in general. I omit the distinction between sample and population for now.
+
+The law of total expectations captures the link between conditional means and unconditional means.
+
+The average hourly pay in the economy can be written as the weighted average of the industry-specific average hourly pay figures, where each industry's average is weighted by the share of individuals working in that particular industry:
+
+$$
+\overbrace{\mathbb{E}[hpay]}^{\substack{\text{grand mean}}} = \sum_{i \in Industries}  \underbrace{\overbrace{\mathbb{E}[hpay|industry=i]}^{\substack{\text{conditional mean}}}}_{\substack{\text{average}\\ \text{hourly pay}\\ \text{in industry }i}} \cdot \underbrace{\mathbb{P}[industry=i]}_{\substack{\text{share of}\\ \text{individuals}\\ \text{employed in}\\ \text{industry }i}}
+$$
+
+The above formula might seem intimidating or pedantic. It captures something relatively straightforward that naturally follows from the definition of the mean / expected value.
+
+The intuition is more important than the formula. It helps us understand the two potential sources of average hourly pay differences across the two cohorts.
+
+Notice that a higher unconditional average may come from higher sector-specific hourly pay (higher conditional means) or a change in composition (higher probability of working in industries paying higher wages).
+
+This might all seem obvious.
+
+The decomposition above (an application of the law of total expectations) paves the way for another decomposition. The difference in average hourly pay can be written as the sum of a within-industry differences component and a composition effect. A version of the decomposition can be derived in a couple of steps.
+
+To keep the formulas compact, let us write
+$\mu_{i,c} = \mathbb{E}[hpay \mid industry=i, cohort=c]$ and
+$p_{i|c} = \mathbb{P}[industry=i \mid cohort=c]$,
+so that $\mathbb{E}[hpay \mid cohort=c] = \sum_i \mu_{i,c}\, p_{i|c}$.
+
+Applying the law of total expectations by cohort:
+
+$$
+\mathbb{E}[hpay \mid 97] - \mathbb{E}[hpay \mid 79]
+= \sum_{i} \mu_{i,97}\cdot p_{i|97} - \sum_{i} \mu_{i,79}\cdot p_{i|79}
+= \sum_{i} \left( \mu_{i,97}\cdot p_{i|97} - \mu_{i,79}\cdot p_{i|79} \right)
+$$
+
+Adding and subtracting $\mu_{i,79}\cdot p_{i|97}$:
+
+$$
+= \sum_{i} \left[ (\mu_{i,97} - \mu_{i,79})\cdot p_{i|97} + \mu_{i,79}\cdot (p_{i|97} - p_{i|79}) \right]
+$$
+
+Separating the sum:
+
+$$
+\mathbb{E}[hpay \mid 97] - \mathbb{E}[hpay \mid 79]
+= \underbrace{\sum_{i} (\mu_{i,97} - \mu_{i,79})\cdot p_{i|97}}_{\text{within-industry differences}}
++ \underbrace{\sum_{i} (p_{i|97} - p_{i|79})\cdot \mu_{i,79}}_{\text{composition effect}}
+$$
+
+Let us implement the decomposition.
+
+**(a)** There is a variable for industry called `ind_grp`. Let us keep only observations with non-missing industry. Complete the code below.
+
+```{python}
+#| eval: false
+#| output: false
+df3 = (
+    df2
+        # your code goes here
+        .reset_index(drop=True)
+        .copy()
+)
+```
+
+Let us keep only industries for which there is at least one observation from each cohort. Let us use crosstab for this purpose.
+
+```{python}
+#| eval: false
+#| output: false
+ct = pd.crosstab(
+    index=df3['ind_grp'],
+    columns=df3['cohort']
+).reset_index()
+ind_grps_to_keep = (
+    ct
+        .loc[ct[1979].gt(0) & ct[1997].gt(0),'ind_grp']
+        .to_list()
+)
+ind_grps_to_keep
+df3 = (
+    df3
+        .loc[df3['ind_grp'].isin(ind_grps_to_keep),:]
+        .reset_index(drop=True)
+        .copy()
+)
+
+```
+
+**(b)** Let us compute the industry shares by cohort using `pd.crosstab()`. Complete the code below.
+
+```{python}
+#| eval: false
+#| output: false
+shares = pd.crosstab(
+    # your code goes here
+
+
+).sort_index().copy()
+```
+
+**(c)** Let us compute the average wages per industry by cohort using `groupby()`. Complete the code below.
+
+```{python}
+#| eval: false
+#| output: false
+means = (
+    df3
+        # your code goes here
+        .aggregate('mean')
+        .unstack('cohort')
+        .sort_index()
+        .copy()
+)
+```
+
+One can check that the indices are equal:
+
+```{python}
+#| eval: false
+#| output: false
+print((shares.index == means.index).all())
+print((shares.columns == means.columns).all())
+```
+
+Let us compute the total difference in terms of average hourly pay between the two cohorts using the code below. 
+
+```{python}
+#| eval: false
+#| output: false
+total_diff = (
+    (means[1997] * shares[1997]).sum() 
+    -
+    (means[1979] * shares[1979]).sum()
+)
+```
+
+Remark: Note that `total_diff` differs slightly from the difference in grand means computed above, because observations with missing industry have been dropped.
+
+Let us compute the part of the total difference due to within-industry differences using the industry shares of the 1997 cohort:
+
+```{python}
+#| eval: false
+#| output: false
+within_diff_1 = (
+    (
+        (means[1997] - means[1979]) 
+        * 
+        shares[1997]
+    ).sum() 
+)
+```
+
+**(d)** Let us compute the corresponding composition effect. Complete the code below. 
+
+```{python}
+#| eval: false
+#| output: false
+composition_effect_1 = (
+    (
+        # your code goes here
+
+
+
+    ).sum() 
+)
+```
+
+Let us check that the within-difference component and the corresponding composition effect sum to the total difference.
+
+```{python}
+#| eval: false
+#| output: false
+np.isclose(total_diff, within_diff_1 + composition_effect_1)
+```
+
+**(e)** Let us quantify the contribution of the composition effect as a share of the total difference. How would you interpret the result?
+
+```{python}
+#| eval: false
+#| output: false
+composition_effect_1/total_diff
+```
+
+**(f)** Let us now compute the contribution of the within-industry differences using the industry shares of the 1979 cohort:
+
+```{python}
+#| eval: false
+#| output: false
+within_diff_2 = (
+    (
+        (means[1997] - means[1979]) 
+        * 
+        shares[1979]
+    ).sum() 
+)
+```
+
+The corresponding composition effect should now be computed as:
+
+```{python}
+#| eval: false
+#| output: false
+composition_effect_2 = (
+    (
+        (shares[1997] - shares[1979]) 
+        * 
+        means[1997]
+    ).sum() 
+)
+```
+
+We can again check that the sum of the two components is equal to the total difference:
+
+```{python}
+#| eval: false
+#| output: false
+np.isclose(total_diff, within_diff_2 + composition_effect_2)
+```
+
+**(g)** Let us quantify the contribution of the composition effect as a share of the total difference in this case using the code below. How would you interpret the result?
+
+```{python}
+#| eval: false
+#| output: false
+composition_effect_2/total_diff
+```
+
+What is your overall conclusion? Does industry composition seem to explain a significant part of the real hourly pay difference between the 1997 and the 1979 cohorts?
