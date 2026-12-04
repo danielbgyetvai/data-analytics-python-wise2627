@@ -36,4 +36,4 @@
 
 
 - [Exercises: Conditional Means and the Decomposition of Mean Differences [pdf]](quarto/exercises_2_conditional_means_differences_decomposition.pdf)
-- [Session 14 In-Session Code and Comments (partly improvised, therefore chaotic) [notebook]](notebooks/conditional_means_differences_decomposition.ipynb)
+- [Sessions 14-15 In-Session Code and Comments (partly improvised, therefore chaotic) [notebook]](notebooks/conditional_means_differences_decomposition.ipynb)
