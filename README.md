@@ -20,7 +20,6 @@
 
  - [Exercises: Loading and Inspecting the `nlsy97_emp_hed.parquet` Dataset [pdf]](quarto/exercises_1_loading_inspecting.pdf)
  - [Sessions 4-5 In-Session Code and Comments (partly improvised, therefore chaotic) [notebook]](notebooks/loading_and_inspecting_a_pandas_df.ipynb)
-
  - [Exercises: Employment Status Patterns in the `nlsy97_emp_hed.parquet` Dataset [pdf]](quarto/exercises_1_emp_cat.pdf)
  - [Sessions 6-7 In-Session Code and Comments (partly improvised, therefore chaotic) [notebook]](notebooks/employment_status_patterns.ipynb)
 
@@ -28,7 +27,6 @@
 
  - [Exercises: Relative Frequencies, Probabilities, and Conditional Probabilities [pdf]](quarto/exercises_2_probabilities.pdf)
  - [Sessions 7-10 In-Session Code and Comments (partly improvised, therefore chaotic) [notebook]](notebooks/probabilities.ipynb)
-
  - [Exercises: Distributions [pdf]](quarto/exercises_2_distributions.pdf)
  - [Sessions 10-14 In-Session Code and Comments (partly improvised, therefore chaotic) [notebook]](notebooks/distributions.ipynb)
 
