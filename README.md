@@ -25,7 +25,7 @@
  - [Exercises: Employment Status Patterns in the `nlsy97_emp_hed.parquet` Dataset [pdf]](quarto/exercises_1_emp_cat.pdf)
  - [Sessions 6-7 In-Session Code and Comments (partly improvised, therefore chaotic) [notebook]](notebooks/employment_status_patterns.ipynb)
 
-### Sessions 7-: Probabilities, Distributions, Conditional Means
+### Sessions 7-14: Probabilities and Distributions
 
 - [Exercises: Relative Frequencies, Probabilities, and Conditional Probabilities [pdf]](quarto/exercises_2_probabilities.pdf)
 - [Sessions 7-10 In-Session Code and Comments (partly improvised, therefore chaotic) [notebook]](notebooks/probabilities.ipynb)
@@ -34,6 +34,7 @@
 - [Exercises: Distributions [pdf]](quarto/exercises_2_distributions.pdf)
 - [Sessions 10-14 In-Session Code and Comments (partly improvised, therefore chaotic) [notebook]](notebooks/distributions.ipynb)
 
+### Sessions 14-: Conditional Means, Conditional Variances, Decompositions
 
-- [Exercises: Conditional Means and the Decomposition of Mean Differences [pdf]](quarto/exercises_2_conditional_means_differences_decomposition.pdf)
-- [Sessions 14-15 In-Session Code and Comments (partly improvised, therefore chaotic) [notebook]](notebooks/conditional_means_differences_decomposition.ipynb)
+- [Exercises: Conditional Means, Conditional Variances, and Decompositions [pdf]](quarto/exercises_3_conditional_means_variances_decompositions.pdf)
+- [Sessions 14-15 In-Session Code and Comments (partly improvised, therefore chaotic) [notebook]](notebooks/conditional_means_variances_decompositions.ipynb)

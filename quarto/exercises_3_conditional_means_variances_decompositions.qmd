@@ -1,0 +1,921 @@
+---
+title: "Exercises: Conditional Means, Conditional Variances, and Decompositions"
+format:
+  pdf:
+    fig-width: 8
+    fig-height: 5
+    geometry:
+      - left=1.5cm
+      - right=1.5cm
+      - top=1.5cm
+      - bottom=2.5cm
+    include-in-header:
+      text: |
+        \usepackage{tabularx}
+        \usepackage{booktabs}
+        \usepackage{lastpage}
+        \usepackage{fancyhdr}
+        \pagestyle{fancy}
+        \fancyhf{}
+        \fancyfoot[C]{\thepage/\pageref{LastPage}}
+        \fancypagestyle{plain}{
+          \fancyhf{}
+          \fancyfoot[C]{\thepage/\pageref{LastPage}}
+        }
+    include-before-body:
+      text: |
+        \thispagestyle{fancy}
+execute:
+  eval: false
+---
+
+In the following, let us use the "NLSY main jobs: NLSY79 (2004–2024) and NLSY97 (1997–2023)" data file (available on Moodle): `nlsy_main_79_and_97.parquet`.
+
+The objective is to see whether industry composition contributes to average wage differences across the two cohorts. Let us also look at what share of the wage dispersion is captured by dispersion across industries.
+
+Respondents of the 1979 cohort were born between 1957 and 1964 (with a few exceptions due to inconsistent reporting).
+
+Respondents of the 1997 cohort were born between 1980 and 1984.
+
+## I. Loading the data
+
+1. Let us load the necessary packages:
+
+```{python}
+#| output: false
+# external (third-party) packages
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+
+from pathlib import Path
+```
+
+2. Let us define the path to the project directory (I name it `ROOT` this time) and the path to the directory in which our data file is located (I name it `DATA` this time):
+
+```{python}
+#| output: false
+# Your path will almost certainly differ from the one below.
+ROOT = r'C:\Users\PC_DS_ECON_5\Desktop\data-analytics-python-wise2627'
+
+# The relative path could also differ from the one below.
+DATA = ROOT + '/local/data'
+
+print(ROOT)
+print(DATA)
+```
+
+3. Let us read in the `nlsy_main_79_and_97.parquet` file using `pandas.read_parquet()`:
+
+```{python}
+#| output: false
+df0 = pd.read_parquet(DATA + '/nlsy_main_79_and_97.parquet')
+```
+
+(Reminder: To read the file, one needs a Parquet engine, such as the one provided by the `pyarrow` package. The package can be installed in the usual way with `pip install pyarrow` after activating the virtual environment.)
+
+We can quickly check that hourly pay (variable `hpay`) is never missing in our dataset:
+
+```{python}
+#| output: false
+df0['hpay'].isna().sum()
+```
+
+## II. Preparing and subsetting
+
+**(a)** Unit of observation 
+
+Our dataframe contains information about the main jobs in survey years of individuals in the two cohorts of the NLSY, the 1979 cohort and the 1997 cohort.
+
+The unit of observation is, therefore, given by `cohort` X `person_id` X `year`. 
+
+We can check this by running the following code:
+
+```{python}
+#| output: false
+(
+    df0
+        .value_counts(subset=['cohort', 'person_id', 'year'])
+        .value_counts()
+)
+```
+
+**(b)** Keeping only the representative sample(s)
+
+Let us focus in the case of both cohorts on the representative part of the sample. Keep only observations with `sample=='Cross-sectional'`. Complete the code below.
+
+```{python}
+#| eval: false
+#| output: false
+df0 = (
+    df0
+        # your code goes here
+        .reset_index(drop=True)
+        .copy()
+)
+```
+
+
+```{python}
+#| output: false
+#| echo: false
+df0 = (
+    df0
+        .loc[df0['sample'].eq('Cross-sectional'),:]
+        .reset_index(drop=True)
+        .copy()
+)
+```
+
+
+
+**(c)** Average hourly pay by `cohort` X `year`
+
+Let us calculate the average hourly pay by cohort and year using `groupby()` and `aggregate()`. Let us refer to the resulting cross-tabulation using the name `df1`. Complete the code below.
+
+```{python}
+#| eval: false
+#| output: false
+df1 = (
+    df0
+        # your code goes here
+        .aggregate(mean_hpay=('hpay', 'mean'))
+        .unstack(level='cohort')
+        .reset_index()
+        .copy()
+)
+```
+
+
+```{python}
+#| output: false
+#| echo: false
+df1 = (
+    df0
+        .groupby(['cohort', 'year'])
+        .aggregate(mean_hpay=('hpay', 'mean'))
+        .unstack(level='cohort')
+        .reset_index()
+        .copy()
+)
+```
+
+
+Let us then plot the evolution of average wages by cohort and year using the code below:
+
+```{python}
+#| output: false
+fig, ax = plt.subplots()
+ax.scatter(
+    df1['year'], 
+    df1[('mean_hpay', 1979)],
+    label='1979 cohort (born 1957-1964)',
+    color='red')
+ax.scatter(
+    df1['year'], 
+    df1[('mean_hpay', 1997)],
+    label='1997 cohort (born 1980-1984)',
+    color='blue')
+ax.legend()
+```
+
+
+**(d)** Selecting data for comparison
+
+Our objective here is to compare the wages of the two cohorts. 
+
+The plot in Part (c) is of course interesting and gives a broad overview of the evolution of average hourly pay over time.
+
+Two, possibly obvious, factors make it difficult to make (even approximately) meaningful comparisons and each of them implies a particular restriction on the sample to improve comparability.
+
+ 1. In every year, members of the 1979 cohort are 20 to 30 years older than members of the 1997 cohort.
+ 
+ A natural comparison would be to compare the wages of the two cohorts at the age of about 40 years: so in 2023 for the 1997 cohort and in 2004 for the relevant part of the 1979 cohort.
+
+ Let us select a subset of our data accordingly. In particular, let us keep observations for the year 2023 in the case of the 1997 cohort and let us keep observations for the year 2004 in the case of the 1979 cohort. Let us further impose that the respondents should be between 39 and 43 years old. Let us refer to the resulting dataframe as `df2`. Complete the code below.
+
+```{python}
+#| eval: false
+#| output: false
+df2 = (
+    df0
+        .loc[
+            # your code goes here
+            :
+        ]
+        .reset_index(drop=True)
+        .copy()
+)
+```
+
+
+```{python}
+#| output: false
+#| echo: false
+df2 = (
+    df0
+        .loc[
+            ((df0['cohort'].eq(1979) & df0['year'].eq(2004))
+            |(df0['cohort'].eq(1997) & df0['year'].eq(2023)))
+            &(df0['age'].between(39,43)),
+            :
+        ]
+        .reset_index(drop=True)
+        .copy()
+)
+```
+
+
+```{python}
+#| output: false
+pd.crosstab(
+    index=df2['age'],
+    columns=df2['cohort'],
+    normalize='columns'
+)
+```
+
+ 2. In the restricted dataframe `df2` we have the wages of two cohorts when they are approximately of the same age. However, the variable `hpay` contains nominal wages. It would make sense to account for the change in purchasing power due to inflation during the nineteen years that elapsed between 2004 and 2023. There is a variable `cpi` in our dataset, which represents an average consumer price index (CPI) for the given year. One way to get comparable figures of real wages  would be to express the wages of the 1979 cohort in 2004 in terms of 2023 dollars, by multiplying the nominal wages in 2004 by the ratio of the 2023 CPI divided by the 2004 CPI:
+
+ $$
+ w_{2004(2023\$)} = w_{2004(2004\$)} \times \frac{CPI_{2023}}{CPI_{2004}}
+ $$ 
+
+
+Let us implement the above formula using the following code by creating a variable called `real_hpay` (real hourly pay expressed in 2023 dollars):
+
+```{python}
+#| output: false
+cpi23 = df2.loc[df2['year'].eq(2023), 'cpi'].drop_duplicates().iloc[0]
+df2['real_hpay'] = df2['hpay'] * (cpi23 / df2['cpi'])
+```
+
+## III. Comparing the two cohorts in terms of their real hourly pay at the age of 40: does industry composition matter?
+
+Let us first compare the 1997 and the 1979 cohorts in terms of their average real hourly pay at the age of around 40. Let us compute the unconditional means (or grand means) of real hourly pay and then take their difference using the following code: 
+
+```{python}
+#| output: false
+grand_means=(
+    df2
+        .groupby('cohort')
+        .aggregate(mean_real_hpay=('real_hpay', 'mean'))
+        .copy()
+)
+grand_means.loc[1997] - grand_means.loc[1979]
+```
+
+It turns out that the 1997 cohort earns more on average at around the age of 40.
+
+Let us figure out what part of this difference comes from 
+
+ 1. members of the 1997 cohort being paid more than members of the 1979 cohort around the age of 40 while being part of the same industry
+ 2. members of the 1997 cohort being more likely (in comparison to members of the 1979 cohort) to be working in higher-paying industries. 
+
+The first component can be thought of as a within-industry difference and the second as a composition effect.
+
+Formally, the decomposition can be shown using the *law of total expectation*.
+
+With some abuse of terminology, *Expectations* or *expected value* can be thought of as the synonym of *mean* or *arithmetic average*. Formally, *Expected value* is a synonym for the *population mean* or the *theoretical mean*. Here I use it as a synonym of mean in general. I omit the distinction between sample and population for now.
+
+The law of total expectation captures the link between conditional means and unconditional means.
+
+The average hourly pay in the economy can be written as the weighted average of the industry-specific average hourly pay figures, where each industry's average is weighted by the share of individuals working in that particular industry:
+
+$$
+\overbrace{\mathbb{E}[hpay]}^{\substack{\text{grand mean}}} = \sum_{i \in Industries}  \underbrace{\overbrace{\mathbb{E}[hpay|industry=i]}^{\substack{\text{conditional mean}}}}_{\substack{\text{average}\\ \text{hourly pay}\\ \text{in industry }i}} \cdot \underbrace{\mathbb{P}[industry=i]}_{\substack{\text{share of}\\ \text{individuals}\\ \text{employed in}\\ \text{industry }i}}
+$$
+
+The above formula might seem intimidating or pedantic. It captures something relatively straightforward that naturally follows from the definition of the mean / expected value.
+
+The intuition is more important than the formula. It helps us understand the two potential sources of average hourly pay differences across the two cohorts.
+
+Notice that a higher unconditional average may come from higher sector-specific hourly pay (higher conditional means) or a change in composition (higher probability of working in industries paying higher wages).
+
+This might all seem obvious.
+
+The decomposition above (an application of the law of total expectation) paves the way for another decomposition. The difference in average hourly pay can be written as the sum of a within-industry differences component and a composition effect. A version of the decomposition can be derived in a couple of steps.
+
+To keep the formulas compact, let us write
+$\mu_{i,c} = \mathbb{E}[hpay \mid industry=i, cohort=c]$ and
+$p_{i|c} = \mathbb{P}[industry=i \mid cohort=c]$,
+so that $\mathbb{E}[hpay \mid cohort=c] = \sum_i \mu_{i,c}\, p_{i|c}$.
+
+Applying the law of total expectation by cohort:
+
+$$
+\mathbb{E}[hpay \mid 97] - \mathbb{E}[hpay \mid 79]
+= \sum_{i} \mu_{i,97}\cdot p_{i|97} - \sum_{i} \mu_{i,79}\cdot p_{i|79}
+= \sum_{i} \left( \mu_{i,97}\cdot p_{i|97} - \mu_{i,79}\cdot p_{i|79} \right)
+$$
+
+Adding and subtracting $\mu_{i,79}\cdot p_{i|97}$:
+
+$$
+= \sum_{i} \left[ (\mu_{i,97} - \mu_{i,79})\cdot p_{i|97} + \mu_{i,79}\cdot (p_{i|97} - p_{i|79}) \right]
+$$
+
+Separating the sum:
+
+$$
+\mathbb{E}[hpay \mid 97] - \mathbb{E}[hpay \mid 79]
+= \underbrace{\sum_{i} (\mu_{i,97} - \mu_{i,79})\cdot p_{i|97}}_{\text{within-industry differences}}
++ \underbrace{\sum_{i} (p_{i|97} - p_{i|79})\cdot \mu_{i,79}}_{\text{composition effect}}
+$$
+
+Let us implement the decomposition.
+
+**(a)** There is a variable for industry called `ind_grp`. Let us keep only observations with non-missing industry. Complete the code below.
+
+```{python}
+#| eval: false
+#| output: false
+df3 = (
+    df2
+        # your code goes here
+        .reset_index(drop=True)
+        .copy()
+)
+```
+
+```{python}
+#| output: false
+#| echo: false
+df3 = (
+    df2
+        .loc[df2['ind_grp'].notna(),:]
+        .reset_index(drop=True)
+        .copy()
+)
+```
+
+Let us keep only industries for which there is at least one observation from each cohort. Let us use crosstab for this purpose.
+
+```{python}
+#| output: false
+ct = pd.crosstab(
+    index=df3['ind_grp'],
+    columns=df3['cohort']
+).reset_index()
+ind_grps_to_keep = (
+    ct
+        .loc[ct[1979].gt(0) & ct[1997].gt(0),'ind_grp']
+        .to_list()
+)
+ind_grps_to_keep
+df3 = (
+    df3
+        .loc[df3['ind_grp'].isin(ind_grps_to_keep),:]
+        .reset_index(drop=True)
+        .copy()
+)
+
+```
+
+**(b)** Let us compute the industry shares by cohort using `pd.crosstab()`. Let each column correspond to a cohort and each row to an industry. Complete the code below.
+
+```{python}
+#| eval: false
+#| output: false
+shares = pd.crosstab(
+    # your code goes here
+
+
+).sort_index().copy()
+```
+
+
+```{python}
+#| output: false
+#| echo: false
+shares = pd.crosstab(
+    index=df3['ind_grp'],
+    columns=df3['cohort'],
+    normalize='columns'
+).sort_index().copy()
+```
+
+**(c)** Let us compute the average wages per industry by cohort using `groupby()`. Complete the code below.
+
+```{python}
+#| eval: false
+#| output: false
+means = (
+    df3
+        # your code goes here
+        .aggregate('mean')
+        .unstack('cohort')
+        .sort_index()
+        .copy()
+)
+```
+
+
+```{python}
+#| output: false
+#| echo: false
+means = (
+    df3
+        .groupby(['cohort', 'ind_grp'])['real_hpay']
+        .aggregate('mean')
+        .unstack('cohort')
+        .sort_index()
+        .copy()
+)
+```
+
+
+One can check that the indices are equal:
+
+```{python}
+#| output: false
+print((shares.index == means.index).all())
+print((shares.columns == means.columns).all())
+```
+
+Let us compute the total difference in terms of average hourly pay between the two cohorts using the code below. 
+
+```{python}
+#| output: false
+grand_means = (
+    df3
+        .groupby('cohort')['real_hpay']
+        .mean()
+        .copy()
+)
+total_diff = grand_means.loc[1997] - grand_means.loc[1979]
+```
+
+Remark: Note that `total_diff` differs slightly from the difference in grand means computed before (based on `df2`), because observations with missing industry and industries with zero observations for either cohort have been dropped.
+
+Let us compute the part of the total difference due to within-industry differences using the industry shares of the 1997 cohort:
+
+```{python}
+#| output: false
+within_diff_1 = (
+    (
+        (means[1997] - means[1979]) 
+        * 
+        shares[1997]
+    ).sum() 
+)
+```
+
+**(d)** Let us compute the corresponding composition effect. Complete the code below. 
+
+```{python}
+#| eval: false
+#| output: false
+composition_effect_1 = (
+    (
+        # your code goes here
+
+
+
+    ).sum() 
+)
+```
+
+
+```{python}
+#| output: false
+#| echo: false
+composition_effect_1 = (
+    (
+        (shares[1997] - shares[1979]) 
+        * 
+        means[1979]
+    ).sum() 
+)
+```
+
+
+Let us check that the within-difference component and the corresponding composition effect sum to the total difference.
+
+```{python}
+#| output: false
+np.isclose(total_diff, within_diff_1 + composition_effect_1)
+```
+
+**(e)** Let us quantify the contribution of the composition effect as a share of the total difference. How would you interpret the result?
+
+```{python}
+#| output: false
+composition_effect_1/total_diff
+```
+
+**(f)** Let us now compute the contribution of the within-industry differences using the industry shares of the 1979 cohort:
+
+```{python}
+#| output: false
+within_diff_2 = (
+    (
+        (means[1997] - means[1979]) 
+        * 
+        shares[1979]
+    ).sum() 
+)
+```
+
+The corresponding composition effect should now be computed as:
+
+```{python}
+#| output: false
+composition_effect_2 = (
+    (
+        (shares[1997] - shares[1979]) 
+        * 
+        means[1997]
+    ).sum() 
+)
+```
+
+We can again check that the sum of the two components is equal to the total difference:
+
+```{python}
+#| output: false
+np.isclose(total_diff, within_diff_2 + composition_effect_2)
+```
+
+**(g)** Let us quantify the contribution of the composition effect as a share of the total difference in this case using the code below. How would you interpret the result?
+
+```{python}
+#| output: false
+composition_effect_2/total_diff
+```
+
+What is your overall conclusion? Does industry composition seem to explain a significant part of the real hourly pay difference between the 1997 and the 1979 cohorts?
+
+Finally, to get a more detailed picture, let us produce two plots our two summary objects `shares` and `means`: 
+
+- First, let us compare the two cohorts in terms of the distribution of individuals across industries. (`shares`)
+- Second, let us compare the two cohorts in terms of the average hourly pay by industry. (`means`)
+
+**(h)** Let us create the first plot (with the relative frequencies by cohort) using the code below. Which sectors expanded the most in terms of their employment share (between the 1979 cohort and the 1997 cohort)? Which sectors contracted the most in terms of their employment share (between the 1979 cohort and the 1997 cohort)? 
+
+```{python}
+#| output: false
+middle = np.arange(start=shares.shape[0], stop=0, step=-1)
+left, right = middle - 0.2, middle + 0.2
+bar_placement = pd.DataFrame(pd.NA, index=shares.index, columns=shares.columns)
+bar_placement[1979] = left.copy()
+bar_placement[1997] = right.copy()
+bar_placement['tick'] = middle.copy()
+
+fig, ax = plt.subplots()
+ax.barh(
+    y=bar_placement[1979],
+    width=shares[1979],
+    height=0.2,
+    label='1979 cohort',
+    color='red'
+)
+ax.barh(
+    y=bar_placement[1997],
+    width=shares[1997],
+    height=0.2,
+    label='1997 cohort',
+    color='blue'
+)
+ax.set_yticks(
+    ticks=bar_placement['tick'],
+    labels=bar_placement.index
+)
+ax.legend()
+ax.set_xlabel('Relative frequency')
+
+
+```
+
+
+**(i)** Let us now create the second plot (this time with the average wages by cohort) using the following code. Complete the code below. Which are the sectors with the greatest increase or decrease in average hourly pay? 
+
+
+```{python}
+#| output: false
+#| eval: false
+middle = np.arange(start=shares.shape[0], stop=0, step=-1)
+left, right = middle - 0.2, middle + 0.2
+bar_placement = pd.DataFrame(pd.NA, index=shares.index, columns=shares.columns)
+bar_placement[1979] = left.copy()
+bar_placement[1997] = right.copy()
+bar_placement['ticks'] = middle.copy()
+
+fig, ax = plt.subplots()
+ax.barh(
+    # your code goes here
+    height=0.2,
+    label='1979 cohort',
+    color='red'
+)
+ax.barh(
+    # your code goes here
+    height=0.2,
+    label='1997 cohort',
+    color='blue'
+)
+ax.set_yticks(
+    ticks=bar_placement['ticks'],
+    labels=bar_placement.index
+)
+ax.legend()
+ax.set_xlabel('Average real hourly pay expressed in 2023 dollars')
+ax.set_title('Real hourly pay by industry and cohort')
+
+```
+
+
+```{python}
+#| output: false
+#| echo: false
+middle = np.arange(start=shares.shape[0], stop=0, step=-1)
+left, right = middle - 0.2, middle + 0.2
+bar_placement = pd.DataFrame(pd.NA, index=shares.index, columns=shares.columns)
+bar_placement[1979] = left.copy()
+bar_placement[1997] = right.copy()
+bar_placement['ticks'] = middle.copy()
+
+fig, ax = plt.subplots()
+ax.barh(
+    y=bar_placement[1979],
+    width=means[1979],
+    height=0.2,
+    label='1979 cohort',
+    color='red'
+)
+ax.barh(
+    y=bar_placement[1997],
+    width=means[1997],
+    height=0.2,
+    label='1997 cohort',
+    color='blue'
+)
+ax.set_yticks(
+    ticks=bar_placement['ticks'],
+    labels=bar_placement.index
+)
+ax.legend()
+ax.set_xlabel('Average real hourly pay expressed in 2023 dollars')
+ax.set_title('Real hourly pay by industry and cohort')
+
+```
+
+
+## IV. Decomposition of hourly pay dispersion into within- and between-industry components
+
+In the previous part, we looked at how average wages by industry evolved across cohorts and whether industry shares played a role in explaining the overall difference in average hourly pay across cohorts.
+
+In this part, let us ask what share of the overall wage dispersion is accounted for by dispersion *across* industries, and whether this share differs between the two cohorts.
+
+First, we need a measure of dispersion. (Means are measures of central tendency; now we want to know how spread out wages are around their mean.)
+
+The natural measure of dispersion around the mean is the *variance*, the mean of the squared deviations from the mean:
+
+$$
+Var(real\_hpay) = \mathbb{E}\big[(real\_hpay - \mathbb{E}[real\_hpay])^2\big]
+$$
+
+The variance builds on a simple idea. Each value deviates from the mean, some upwards, some downwards. We cannot simply average these deviations: positive and negative deviations cancel out, and their mean is always zero. We first need to turn each deviation, which has a sign, into a *distance*, which does not. Two transformations come to mind: taking the absolute value of the deviation, or squaring it. The variance uses the second option.
+
+Why squares rather than absolute values? For our purpose the reason is practical: with squared distances, the overall variance of wages splits exactly into a part *within* industries and a part *between* industries, and the two parts add up to the total. This is what allows us to speak of "the share of wage dispersion due to industries".
+
+The total variance of hourly pay (here denoted by $w$) is by definition:
+
+$$
+Var(w) = \mathbb{E}[(w - \mathbb{E}[w])^2]
+$$
+
+For the sake of conciseness, let 
+
+- $\mathbb{E}[w|j]$ denote the mean hourly pay in industry $j$
+- $\mathbb{P}[j]$ denote the employment share of industry $j$ 
+
+Applying the law of total expectation:
+
+$$
+Var(w) = \sum_{j \in Industries} \mathbb{E}[(w - \mathbb{E}[w])^2|j] \cdot \mathbb{P}[j] 
+$$
+
+Then taking away and adding average wages by industry:
+
+$$
+Var(w) = \sum_{j \in Industries} \mathbb{E}[((w - \mathbb{E}[w|j]) + (\mathbb{E}[w|j] - \mathbb{E}[w]))^2|j] \cdot \mathbb{P}[j] 
+$$
+
+Expanding the square:
+
+$$
+Var(w) = \sum_{j \in Industries} \mathbb{E}[(w - \mathbb{E}[w|j])^2 + (\mathbb{E}[w|j] - \mathbb{E}[w])^2 + 2\cdot(w - \mathbb{E}[w|j])\cdot(\mathbb{E}[w|j] - \mathbb{E}[w])|j] \cdot \mathbb{P}[j] 
+$$
+
+Applying the linearity of (conditional) expectations:
+
+$$
+\begin{array}{rcl}
+Var(w) &=& \sum_{j \in Industries} \mathbb{E}[(w - \mathbb{E}[w|j])^2|j] \cdot \mathbb{P}[j] \ + \\[6pt]
+&& \ + \sum_{j \in Industries} \mathbb{E}[(\mathbb{E}[w|j] - \mathbb{E}[w])^2|j] \cdot \mathbb{P}[j]\ + \\[6pt] 
+&& \ + \sum_{j \in Industries} \mathbb{E}[2\cdot(w - \mathbb{E}[w|j])\cdot(\mathbb{E}[w|j] - \mathbb{E}[w])|j] \cdot \mathbb{P}[j] 
+\end{array}
+$$
+
+Applying the properties $\mathbb{E}[y\cdot f(x)|x] = \mathbb{E}[y|x]\cdot f(x)$ (everything group-specific is constant within the group, can therefore be taken outside) and $\mathbb{E}[\mathbb{E}[y]|x] = \mathbb{E}[y]$ (a mean is a constant, can therefore be taken outside):
+
+
+$$
+\begin{array}{rcl}
+Var(w) &=& \sum_{j \in Industries} \mathbb{E}[(w - \mathbb{E}[w|j])^2|j] \cdot \mathbb{P}[j] \ + \\[6pt]
+&& \ + \sum_{j \in Industries} (\mathbb{E}[w|j] - \mathbb{E}[w])^2 \cdot \mathbb{P}[j]\ + \\[6pt] 
+&& \ + \sum_{j \in Industries} 2\cdot\mathbb{E}[(w - \mathbb{E}[w|j])|j] \cdot(\mathbb{E}[w|j] - \mathbb{E}[w]) \cdot \mathbb{P}[j] 
+\end{array}
+$$
+
+Applying the property $\mathbb{E}[y\cdot f(x)|x] = \mathbb{E}[y|x]\cdot f(x)$ (everything group-specific is constant within the group, can therefore be taken outside) once again:
+
+$$
+\begin{array}{rcl}
+Var(w) &=& \sum_{j \in Industries} \mathbb{E}[(w - \mathbb{E}[w|j])^2|j] \cdot \mathbb{P}[j] \ + \\[6pt]
+&& \ + \sum_{j \in Industries} (\mathbb{E}[w|j] - \mathbb{E}[w])^2 \cdot \mathbb{P}[j]\ + \\[6pt] 
+&& \ + \sum_{j \in Industries} 2\cdot\underbrace{(\mathbb{E}[w|j] -\mathbb{E}[w|j])}_{=0} \cdot(\mathbb{E}[w|j] - \mathbb{E}[w]) \cdot \mathbb{P}[j] 
+\end{array}
+$$
+
+As a result, the variance can be written as the sum of a within-group component and a between-group component, which is the law of total variance:
+
+$$
+\begin{array}{rcl}
+Var(w) &=& \underbrace{\sum_{j \in Industries} \overbrace{Var(w|j)}^{\substack{\text{conditional}\\ \text{variance}}} \cdot \mathbb{P}[j]}_{\text{within-group component}} \quad  + \quad \underbrace{\sum_{j \in Industries} (\mathbb{E}[w|j] - \mathbb{E}[w])^2 \cdot \mathbb{P}[j]}_{\text{between-group component}}
+\end{array}
+$$
+
+Often the law of total variance is written simply as:
+
+$$
+\begin{array}{rcl}
+Var(w) &=& \underbrace{\mathbb{E}_{\sim j}[Var(w|j)]}_{\text{within-group component}} \quad  + \quad \underbrace{Var_{\sim j}(\mathbb{E}[w|j])}_{\text{between-group component}}
+\end{array}
+$$
+
+I put the $\sim j$ in subscript to highlight that when working with group-level aggregated data, the contribution of each group should be weighted by its share.
+
+Let us implement the decomposition in our case. Let us decompose the variance of real hourly pay around the age of 40 separately for each cohort and compare the results across them.
+
+**(a)** Let us first compute the total variance of real hourly pay by cohort, using `groupby()` and `var()` (`ddof=0` is just a technical detail, we are treating our dataset as the statistical population, not as a sample). Complete the code below: 
+
+```{python}
+#| output: false
+#| eval: false
+total_var = (
+    df3
+        # your code goes here
+        .var(ddof=0)
+        .copy()
+)
+total_var
+```
+
+```{python}
+#| output: false
+#| echo: false
+total_var = (
+    df3
+        .groupby('cohort')['real_hpay']
+        .var(ddof=0)
+        .copy()
+)
+total_var
+```
+
+Note that because of the squaring, the units of the variances are dollars squared. We could get the standard deviation (a measure of dispersion in dollars) by taking the square root of the variance $SD = \sqrt{Var}$:
+
+```{python}
+#| output: false
+total_sd = np.sqrt(total_var) 
+total_sd
+```
+
+The overall dispersion appears to be higher in the case of the 1997 cohort. But are the numbers comparable? Not necessarily. We have seen that the average pay is higher in the 1997 cohort: deviations from the mean tend to be larger (in dollar terms) as well, simply because of the higher level. 
+
+If we do not like this mechanical effect and want to compare overall dispersion across the two cohorts, we could for example divide the standard deviations by the respective grand means (coefficient of variation):
+
+```{python}
+#| output: false
+grand_means = df3.groupby('cohort')['real_hpay'].mean().copy()
+coeffs_of_variation = total_sd / grand_means
+coeffs_of_variation
+```
+
+The difference in terms of the coefficient of variation (standard deviation scaled by the mean) appears to be negligible.
+
+Remark: The share we compute in (e) is not affected by this level effect, because both the between component and the total variance scale in the same way.
+
+**(b)** Let us now compute the remaining objects that we will need for our decomposition. (The average hourly pay by cohort $k$, i.e. the $\mathbb{E}[w|k]$ terms, has already been computed above as `grand_means`.)
+
+- `industry_means`: average hourly pay by industry $j$ and cohort $k$ ($\mathbb{E}[w|j,k]$ terms)
+- `industry_variances`: variance of hourly pay by industry $j$ and cohort $k$ ($Var(w|j,k)$ terms)
+- `industry_shares`: share of observations belonging to each industry $j$ within each cohort $k$ ($\mathbb{P}[j|k]$ terms)
+
+Complete the code below using `groupby()`:
+
+```{python}
+#| output: false
+#| eval: false
+industry_means = (
+    df3
+        # your code goes here
+        .mean()
+        .unstack('cohort')
+        .copy()
+)
+print('industry means:\n', industry_means)
+industry_variances = (
+    df3
+        # your code goes here
+        .var(ddof=0)
+        .unstack('cohort')
+        .copy()
+)
+print('industry variances:\n', industry_variances)
+industry_shares = (
+    df3
+        # your code goes here
+        .value_counts(normalize=True)
+        .unstack('cohort')
+        .copy()
+)
+print('industry shares:\n', industry_shares)
+```
+
+```{python}
+#| output: false
+#| echo: false
+industry_means = (
+    df3
+        .groupby(['cohort', 'ind_grp'])['real_hpay']
+        .mean()
+        .unstack('cohort')
+        .copy()
+)
+print('industry means:\n', industry_means)
+industry_variances = (
+    df3
+        .groupby(['cohort', 'ind_grp'])['real_hpay']
+        .var(ddof=0)
+        .unstack('cohort')
+        .copy()
+)
+print('industry variances:\n', industry_variances)
+industry_shares = (
+    df3
+        .groupby(['cohort'])['ind_grp']
+        .value_counts(normalize=True)
+        .unstack('cohort')
+        .copy()
+)
+print('industry shares:\n', industry_shares)
+```
+
+**(c)** Let us compute the within-component of the variance of real hourly pay for both cohorts. Let us recall that the within-component corresponds to the relative-frequency-weighted average of within-industry variances:
+
+$$
+\sum_{j \in Industries} Var(real\_hpay|j, k) \cdot \mathbb{P}[j|k]
+$$
+
+```{python}
+#| output: false
+within_var = (
+    (industry_variances * industry_shares).sum().copy()
+)
+within_var
+```
+
+**(d)** Let us now compute the between-industry component of hourly pay dispersion. Let us remind ourselves that the between-industry component corresponds to the variance of hourly pay where all hourly pay figures were replaced by the corresponding industry-averages:
+
+$$
+\sum_{j \in Industries} (\mathbb{E}[w|j,k] - \mathbb{E}[w|k])^2 \cdot \mathbb{P}[j|k]
+$$
+
+```{python}
+#| output: false
+between_var = (
+    (((industry_means - grand_means) ** 2) * industry_shares).sum().copy()
+)
+between_var
+```
+
+We can verify that the within- and between-variance components sum to the total variance in both cases:
+
+```{python}
+#| output: false
+np.isclose(total_var, within_var + between_var).all()
+```
+
+**(e)** Let us compute what share of the variance of hourly pay is captured by the between-industry component (put differently: explained by industry) in the case of each cohort:
+
+```{python}
+#| output: false
+between_var/total_var
+```
+
+Does the difference between the two cohorts appear to be substantial or rather negligible?
+
+Remark: with a very small number of observations, this share would mechanically tend to $1$. In the extreme case, if there was only one observation for each industry, the within-industry variance would be mechanically zero. Here we work with thousands of observations in the case of both cohorts and about twenty industries. The numbers therefore remain more-or-less comparable.
