@@ -1,5 +1,5 @@
 ---
-title: "Exercises: Conditional Means, Conditional Variances, and Decompositions"
+title: "Exercises: Conditional Means, Variances and Decompositions: by Hand and with OLS"
 format:
   pdf:
     fig-width: 8
@@ -919,3 +919,528 @@ between_var/total_var
 Does the difference between the two cohorts appear to be substantial or rather negligible?
 
 Remark: with a very small number of observations, this share would mechanically tend to $1$. In the extreme case, if there was only one observation for each industry, the within-industry variance would be mechanically zero. Here we work with thousands of observations in the case of both cohorts and about twenty industries. The numbers therefore remain more-or-less comparable.
+
+## V. Decompositions with occupations using linear regression with OLS
+
+In Part III., we decomposed the difference in average real hourly pay across the two cohorts into a component due to within-industry differences and a composition effect.
+
+In Part IV., we decomposed the total variance of real hourly pay within each cohort into a within-industry component and a between-industry component.
+
+Let us carry out the same decompositions as in Parts III. and IV., but this time:
+
+ - using occupation groups instead of industry groups
+ - linear regression with Ordinary Least Squares (OLS)
+
+Let us begin with two preparatory steps.
+
+First, let us keep only observations with non-missing occupation group `occ_grp` and refer to the resulting dataframe as `df4` using the code below.
+
+```{python}
+#| output: false
+df4 = (
+    df3
+        .loc[df3['occ_grp'].notna(),:]
+        .reset_index(drop=True)
+        .copy()
+)
+```
+
+Second, let us verify that for the remaining subset of observations there is at least one observation for each cohort in the case of every occupation group.
+
+```{python}
+#| output: false
+pd.crosstab(
+    index= df4['occ_grp'],
+    columns= df4['cohort']
+).ge(1).all(axis=None)
+```
+
+The first objective is to decompose the difference in average hourly pay across the two cohorts into a component due to within-occupation differences and a composition effect.
+
+It turns out that linear regression using Ordinary Least Squares (OLS) is appropriate for this purpose.
+
+In the general setup, one has an *outcome variable* $Y$ and a set of *regressors* $\{X_1, ..., X_L\}$.
+
+One interpretation of linear regression using OLS is that it provides a linear approximation of the conditional expectation/mean of the outcome variable given the regressors:
+
+$$
+\mathbb{E}[Y|X_1, ..., X_L] \approx (\beta_0\ +\ ) \beta_1 \cdot X_1 + ... + \beta_{L} \cdot X_{L}
+$$
+
+The $\{\beta_1, ..., \beta_L\}$ terms are called the regression *coefficients* and $\beta_0$ (if included) the *intercept*.
+
+Let us write the regression equation at the level of each observation $i$:
+
+$$
+Y_i = (\beta_0\ +\ ) \beta_1 \cdot X_{1,i} + ... + \beta_{L} \cdot X_{L,i} + \varepsilon_i
+$$
+
+The $\varepsilon$ term on the right-hand side is the so-called *error term*, the difference between 
+
+ - the actual outcome
+ - and the linear approximation of the conditional mean outcome given the regressors
+
+$$
+\varepsilon_i = Y_i - [(\beta_0\ +\ ) \beta_1 \cdot X_{1,i} + ... + \beta_{L} \cdot X_{L,i}]
+$$
+
+As its name suggests, the OLS (Ordinary Least Squares) procedure selects the $\beta$-coefficients by minimising the mean of squared errors:
+
+$$
+\underset{\{(\beta_0,) \beta_1, ..., \beta_L\}}{\min} \mathbb{E}[\varepsilon^2]
+$$
+
+Why this criterion?
+
+Linear regression with OLS provides an approximation for the *conditional mean* of the outcome variable.
+
+The mean or expected value has the property that it minimises the mean of squared deviations from it:
+
+$$
+\mathbb{E}[variable] = \arg\underset{M}{\min} \mathbb{E}[(variable - M)^2] 
+$$
+
+(Side note: and this minimal value is actually the variance, right?)
+
+The OLS procedure can be thought of as an extension of this property of expected value / mean to conditional expectation / mean function approximation.
+
+For our decomposition, we are working with conditional means of real hourly pay by cohort X occupation group.
+
+Our variables are categorical in nature. The most natural way to translate them into quantitative variables is by introducing indicator (dummy) variables:
+
+$$
+\mathcal{I}_i[cohort = k] = 
+\begin{cases}
+1 &\text{ if } cohort_i = k \\
+0 &\text{ otherwise }
+\end{cases},\quad 
+\mathcal{I}_i[occ\_grp = j] = 
+\begin{cases}
+1 &\text{ if } occ\_grp_i = j \\
+0 &\text{ otherwise }
+\end{cases} 
+$$
+
+The indicator (dummy) variable $\mathcal{I}_i[cohort = k]$ is equal to $1$ if the observation $i$ corresponds to an individual from cohort $k$, and zero otherwise.
+
+The indicator (dummy) variable $\mathcal{I}_i[occ\_grp = j]$ is equal to $1$ if the observation $i$ corresponds to an individual working in occupation $j$, and zero otherwise.
+
+Linear regression admits much flexibility in defining the regressors as long as the approximation is linear in its *coefficients*. For our purpose, the following (so-called saturated) regression specification is particularly useful:
+
+$$
+real\_hpay_i = \sum_{k \in \{1979,1997\}} \sum_{j \in Occupations} \mu_{k,j} \cdot \mathcal{I}_i[cohort = k] \cdot \mathcal{I}_i[occ\_grp = j] + \varepsilon_i  
+$$
+
+The term $\mathcal{I}_i[cohort = k] \cdot \mathcal{I}_i[occ\_grp = j]$ is called an interaction of cohort and occupation group. These dummy-variable interactions are the *regressors* here.
+
+In this particular specification, there is no intercept.
+
+The $\mu_{k,j}$ terms are the regression *coefficients* (previously denoted with $\beta$).
+
+Why change the notation? (It is optional.)
+
+In this particular case, i.e. with the full interaction of all of our dummy variables and without an intercept, the coefficients $\mu_{k,j}$ as per the OLS procedure are the conditional means by cohort and occupation group:
+
+$$
+\mu_{k,j}^{OLS} = \mathbb{E}[real\_hpay | cohort = k, occ\_grp = j] 
+$$
+
+(Intuitively: here the minimisation can be carried out separately by cohort X occupation group.)
+
+OLS is no longer just an approximation in our saturated specification, it yields the conditional mean function of real hourly pay given cohort and occupation.
+
+$$
+\mathbb{E}[real\_hpay | cohort, occ\_grp] = \sum_{k \in \{1979,1997\}} \sum_{j \in Occupations} \mu_{k,j} \cdot \mathcal{I}[cohort = k] \cdot \mathcal{I}[occ\_grp = j]
+$$
+
+**(a)** Let us verify that it is indeed the case that the coefficients are equal to the conditional means.
+
+To carry out our linear regression with OLS we can use the `smf.ols()` function, which creates an object of the class `OLS` (a model: formula + data). Calling its `.fit()` method returns another object containing the results, e.g. the coefficients (`.params`) and the predicted values (`.predict()`).
+
+First, let us import the relevant API as `smf`. Then let us convert our variables to classical NumPy-types. Using `smf.ols()`, we can then specify the regression model using a formula, similarly to how `lm()` works in R. 
+
+```{python}
+#| output: false
+import statsmodels.formula.api as smf
+
+df4 = df4.astype({
+    'real_hpay': 'float64',
+    'cohort': 'int64',
+    'occ_grp': 'string',
+})
+model = smf.ols(
+    formula = "real_hpay ~ 0 + C(cohort):C(occ_grp)",
+    data = df4
+)
+ols_results = model.fit()
+```
+
+Let us display the coefficient values:
+
+```{python}
+#| output: false
+ols_results.params
+```
+
+The parameter names have the same structure. For example, `C(cohort)[1979]:C(occ_grp)[Healthcare practitioner and technical]` is the name for the parameter value for cohort 1979 and occupation group "Healthcare practitioner and technical". We could extract the relevant information for us:
+
+```{python}
+#| output: false
+coeffs = ols_results.params.copy()
+coeffs.name = 'value'
+coeffs = (
+    coeffs
+        .rename_axis(index='label')
+        .reset_index()
+        .copy()
+)
+coeffs['cohort'] = (
+    coeffs['label']
+        .str.split(':')
+        .str[0]
+        .str.removeprefix('C(cohort)[')
+        .str.removesuffix(']')
+        .astype('int64'))
+coeffs['occ_grp'] = (
+    coeffs['label']
+        .str.split(':')
+        .str[1]
+        .str.removeprefix('C(occ_grp)[')
+        .str.removesuffix(']')
+        .astype('string'))
+coeffs = coeffs.drop(columns=['label'])
+coeffs = (
+    coeffs
+        .set_index(['cohort', 'occ_grp'])
+        .unstack(level='cohort')
+        .copy()
+)
+coeffs
+```
+
+Let us now compute the conditional means by cohort and occupation group:
+
+```{python}
+#| output: false
+means = (
+    df4
+        .groupby(['cohort', 'occ_grp'])['real_hpay']
+        .mean()
+        .unstack(level='cohort')
+        .copy()
+)
+means
+```
+
+Verify that in the case of every cohort X occupation group, the coefficient is the same as the conditional mean:
+
+```{python}
+#| output: false
+#| eval: false
+# your code goes here
+```
+
+```{python}
+#| output: false
+#| echo: false
+np.isclose(coeffs, means).all(None)
+```
+
+Before moving on, it is necessary to introduce the notion of *predicted values* or *fitted values* on the one hand and *residuals* on the other hand. 
+
+In actual data, borrowed from the context of linear regression as a tool for prediction, the linearly approximated conditional means of the outcome variable (here real hourly pay) for each observation are often called the *fitted values* or *predicted values*:
+
+$$
+\widehat{real\_hpay}_i = \sum_{k \in \{1979,1997\}} \sum_{j \in Occupations} \widehat{\mu}_{k,j} \cdot \mathcal{I}_i[cohort = k] \cdot \mathcal{I}_i[occ\_grp = j]
+$$
+
+The $\widehat{\phantom{real\_hpay}}$ symbol indicates that the values are computed from the data.
+
+We can verify that in the particular case (with a saturated specification) the predicted values are equal to the conditional means:
+
+```{python}
+#| output: false
+df5 = df4[['real_hpay', 'cohort', 'occ_grp']].copy()
+df5['real_hpay_fitted'] = ols_results.predict()
+df5['real_hpay_conditional_mean'] = (
+    df5
+        .groupby(['cohort', 'occ_grp'])['real_hpay']
+        .transform(lambda group: group.mean())
+        .copy()
+)
+np.isclose(df5['real_hpay_conditional_mean'], df5['real_hpay_fitted']).all()
+```
+
+The *residuals* are then the difference between the actual values of the outcome variable and the predicted values or fitted values of the outcome variable:
+
+$$
+\widehat{\varepsilon}_i = real\_hpay_i - \widehat{real\_hpay}_i
+$$
+
+In our particular case (saturated specification), we can verify that the residuals have zero mean within each cohort X occupation group:
+
+```{python}
+#| output: false
+df5['real_hpay_residual'] = df5['real_hpay'] - df5['real_hpay_fitted']
+np.isclose(
+    (
+        df5
+            .groupby(['cohort', 'occ_grp'])['real_hpay_residual']
+            .mean()
+    ),
+    0
+).all()
+```
+
+**(b)** Mean difference decomposition using OLS
+
+Carrying out our decomposition is a little easier if we run the following regression separately for each cohort:
+
+$$
+real\_hpay_i = \sum_{j \in Occupations} \mu_{j} \cdot \mathcal{I}_i[occ\_grp = j] + \varepsilon_i  
+$$
+
+Based on data from cohort $k \in \{1979, 1997\}$ we obtain the cohort-$k$-based coefficients $\widehat{\mu}_{k, j}$ and prediction function:
+
+$$
+\widehat{f}_{k}(occ\_grp) = \sum_{j \in Occupations} \widehat{\mu}_{k, j} \cdot \mathcal{I}[occ\_grp = j]
+$$
+
+Let the predicted values using the cohort-$k$-based prediction function be denoted as:
+
+$$
+\widehat{real\_hpay}_{k} = \widehat{f}_{k}(occ\_grp)
+$$
+
+
+The decomposition can be stated as follows. For the sake of conciseness, let $w$ denote real hourly pay and let the two cohorts be identified by $79$ and $97$ respectively. 
+
+We are decomposing the difference in mean hourly pay across the two cohorts:
+
+$$
+\mathbb{E}[w|97] - \mathbb{E}[w|79]
+$$
+
+Using the fact that if the underlying data are the same, the mean predicted outcome equals the mean actual outcome, we obtain:
+
+$$
+\mathbb{E}[w|97] - \mathbb{E}[w|79] = \mathbb{E}[\widehat{w}_{97}|97] - \mathbb{E}[\widehat{w}_{79}|79]
+$$
+
+Introducing the counterfactual average prediction of 1997-wages using the 1979-based prediction function, we obtain that same decomposition as in Part III.:
+
+$$
+\mathbb{E}[w|97] - \mathbb{E}[w|79] = \underbrace{(\mathbb{E}[\widehat{w}_{97}|97] - \mathbb{E}[\widehat{w}_{79}|97])}_{\text{within-occupation differences}} + \underbrace{\mathbb{E}[\widehat{w}_{79}|97] - \mathbb{E}[\widehat{w}_{79}|79]}_{\text{composition effect}}
+$$
+
+Let us implement the decomposition.
+
+Let us first split our data by cohort:
+
+```{python}
+#| output: false
+data = {}
+for cohort in [1979,1997]:
+    data[cohort] = df4.loc[df4['cohort'].eq(cohort),:].reset_index(drop=True).copy()
+```
+
+Let us carry out the OLS estimation for each cohort separately:
+
+```{python}
+#| output: false
+# specification, data
+regmodel = {}
+# prediction function
+regfunction = {}
+import statsmodels.formula.api as smf
+for cohort in [1979, 1997]:
+    regmodel[cohort] = smf.ols(
+        formula = 'real_hpay ~ 0 + C(occ_grp)',
+        data = data[cohort]
+    )
+    regfunction[cohort] = regmodel[cohort].fit()
+
+```
+
+Let us verify that the overall difference in means is the same as the difference in mean predicted values:
+
+```{python}
+#| output: false
+actual_mean_diff = data[1997]['real_hpay'].mean() - data[1979]['real_hpay'].mean() 
+predicted_mean_diff = (
+    regfunction[1997].predict(data[1997]).mean() 
+    - 
+    regfunction[1979].predict(data[1979]).mean()
+    )
+np.isclose(actual_mean_diff, predicted_mean_diff)
+```
+
+According to our formula $\mathbb{E}[\widehat{w}_{97}|97] - \mathbb{E}[\widehat{w}_{79}|97]$, the component due to within-occupation differences corresponds to:
+
+```{python}
+#| output: false
+within_diff_component_1 = (
+    regfunction[1997].predict(data[1997]).mean() 
+    - 
+    regfunction[1979].predict(data[1997]).mean()
+)
+```
+
+Our formula for the composition effect is $\mathbb{E}[\widehat{w}_{79}|97] - \mathbb{E}[\widehat{w}_{79}|79]$. Calculate the composition effect by implementing the formula, using the implementation of the within-differences component for reference.
+
+```{python}
+#| output: false
+#| eval: false
+# your code goes here
+```
+
+```{python}
+#| output: false
+#| echo: false
+composition_effect_1 = (
+    regfunction[1979].predict(data[1997]).mean() 
+    - 
+    regfunction[1979].predict(data[1979]).mean()
+)
+```
+
+Let us verify that the within-differences component and the composition effect do sum to the total difference:
+
+```{python}
+#| output: false
+np.isclose(actual_mean_diff, within_diff_component_1 + composition_effect_1)
+```
+
+Finally, let us look at what share of the overall difference in average wages between the two cohorts can be explained by differences in the occupational mix according to this decomposition:
+
+```{python}
+#| output: false
+composition_effect_1/actual_mean_diff
+```
+
+Does this share appear to be bigger than in the case of industries?
+
+Let us now carry out the alternative decomposition as well:
+
+$$
+\mathbb{E}[w|97] - \mathbb{E}[w|79] = \underbrace{\mathbb{E}[\widehat{w}_{97}|79] - \mathbb{E}[\widehat{w}_{79}|79]}_{\text{within-occupation differences}} + \underbrace{(\mathbb{E}[\widehat{w}_{97}|97] - \mathbb{E}[\widehat{w}_{97}|79])}_{\text{composition effect}} 
+$$
+
+```{python}
+#| output: false
+within_diff_component_2 = (
+    regfunction[1997].predict(data[1979]).mean() 
+    - 
+    regfunction[1979].predict(data[1979]).mean()
+)
+composition_effect_2 = (
+    regfunction[1997].predict(data[1997]).mean()
+    - 
+    regfunction[1997].predict(data[1979]).mean()
+)
+np.isclose(actual_mean_diff, within_diff_component_2 + composition_effect_2)
+```
+
+And let us compute the contribution of the composition effect to the total difference in means in the case of this alternative decomposition:
+
+```{python}
+#| output: false
+composition_effect_2/actual_mean_diff
+```
+
+What is your overall conclusion? Does this share appear to be bigger than in the case of industries?
+
+**(c)** Variance decomposition using OLS
+
+Let us stay with the same specification and the OLS procedure by cohort.
+
+Let us recall the regression equation at the individual level:
+
+$$
+real\_hpay_i = \underbrace{\sum_{j \in Occupations} \widehat{\mu}_{j} \cdot \mathcal{I}_i[occ\_grp = j]}_{=\widehat{real\_hpay}_i} + \widehat{\varepsilon}_i
+$$
+
+Recall the law of total variance, adapted to the present context:
+
+$$
+\underbrace{Var(real\_hpay)}_{\text{total variance}} = \underbrace{Var(\mathbb{E}[real\_hpay|occ\_grp])}_{\text{between-group variance}} + \underbrace{\mathbb{E}[Var(real\_hpay|occ\_grp)]}_{\text{within-group variance}}
+$$
+
+It turns out that because of the properties of the OLS procedure, the above variance decomposition is equivalent to the following variance decomposition:
+
+$$
+\underbrace{Var(real\_hpay_i)}_{\text{total variance}} = \overbrace{\underbrace{Var(\widehat{real\_hpay}_i)}_{\text{variance of predicted values}}}^{\text{explained component}} + \overbrace{\underbrace{Var(\widehat{\varepsilon}_i)}_{\text{variance of residuals}}}^{\text{unexplained component}}
+$$
+
+(Side note: it is NOT automatically the case that $Var(a + b) = Var(a) + Var(b)$, in many cases it is $Var(a + b) \neq Var(a) + Var(b)$. The property that $Var(outcome) = Var(predicted\_outcome) + Var(residual)$ is the consequence of the OLS procedure.)
+
+Let us look at it in practice. Let us carry out the OLS procedure by cohort, compute the predicted values, residuals, and then carry out the decomposition of the total variance.
+
+```{python}
+#| output: false
+d = {}
+f = {}
+for cohort in [1979,1997]:
+    d[cohort] = df4.loc[df4['cohort'].eq(cohort),:].reset_index(drop=True).copy()
+    f[cohort] = smf.ols(
+        formula="real_hpay ~ 0 + C(occ_grp)",
+        data=d[cohort]
+    ).fit()
+    d[cohort]['real_hpay_fitted'] = f[cohort].predict()
+    d[cohort]['real_hpay_residuals'] = (
+        d[cohort]['real_hpay'] 
+        - 
+        d[cohort]['real_hpay_fitted']
+    )
+```
+
+We can now verify that the identity holds in both cases:
+
+```{python}
+#| output: false
+print(
+    np.isclose(
+        d[1979]['real_hpay'].var(ddof=0), 
+        d[1979]['real_hpay_fitted'].var(ddof=0) 
+        + d[1979]['real_hpay_residuals'].var(ddof=0)
+    )
+)
+print(
+    np.isclose(
+        d[1997]['real_hpay'].var(ddof=0),
+        d[1997]['real_hpay_fitted'].var(ddof=0) 
+        + d[1997]['real_hpay_residuals'].var(ddof=0)
+        )
+)
+```
+
+Let us look at what share of the overall variance of hourly pay occupation explains in the case of the 1979 cohort.
+
+The share of the explained component in the total variance is also called the $R^2$ (coefficient of determination) of the regression:
+
+$$
+R^2 = \frac{Var(\widehat{real\_hpay})}{Var(real\_hpay)}
+$$
+
+Implementation:
+
+```{python}
+#| output: false
+d[1979]['real_hpay_fitted'].var(ddof=0)/d[1979]['real_hpay'].var(ddof=0)
+```
+
+How does the result compare to results in the case of industries? Does occupation appear to explain a larger or a smaller share of the variance of hourly pay in comparison to industry?
+
+Compute the $R^2$ (coefficient of determination) for the 1997 cohort, i.e. the share of the variance of hourly pay explained by occupation. Do the results differ across the two cohorts? 
+
+```{python}
+#| output: false
+#| eval: false
+# your code goes here
+```
+
+```{python}
+#| output: false
+#| echo: false
+d[1997]['real_hpay_fitted'].var(ddof=0)/d[1997]['real_hpay'].var(ddof=0)
+```
