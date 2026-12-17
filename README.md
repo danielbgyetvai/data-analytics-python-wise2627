@@ -33,4 +33,4 @@
 ### Sessions 14-: Conditional Means, Conditional Variances, Decompositions
 
  - [Exercises: Conditional Means, Variances and Decompositions: by Hand and with OLS [pdf]](quarto/exercises_3_conditional_means_variances_decompositions_ols.pdf)
- - [Sessions 14-18 In-Session Code and Comments (partly improvised, therefore chaotic) [notebook]](notebooks/conditional_means_variances_decompositions_ols.ipynb)
+ - [Sessions 14-19 In-Session Code and Comments (partly improvised, therefore chaotic) [notebook]](notebooks/conditional_means_variances_decompositions_ols.ipynb)
